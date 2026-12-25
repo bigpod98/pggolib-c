@@ -197,5 +197,12 @@ Use a role with those privileges. Tests without this variable run offline.
 in the checked-in wrappers. The ABI tests check Go field sizes and offsets
 against cgo. To regenerate `api.go`, select libpq 19 headers with pkg-config
 and run `go generate ./...`. Review version guards for any new declarations.
-The PostgreSQL API declarations are covered by [PostgreSQL's copyright
-notice](POSTGRESQL-COPYRIGHT).
+
+## License
+
+The original pggolib-c code, tests and documentation are licensed under
+the [MIT License](LICENSE).
+
+The API declarations derived from PostgreSQL headers remain subject to the
+[PostgreSQL License](POSTGRESQL-COPYRIGHT). Include both license files when
+redistributing the source.
