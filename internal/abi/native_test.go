@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	pq "git.tuxbase.com/bigpod/pggolib-c"
+	pq "github.com/bigpod98/pggolib-c"
 )
 
 func TestLayouts(t *testing.T) {

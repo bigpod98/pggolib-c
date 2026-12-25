@@ -1,3 +1,3 @@
-module git.tuxbase.com/bigpod/pggolib-c
+module github.com/bigpod98/pggolib-c
 
 go 1.21

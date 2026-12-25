@@ -4,15 +4,23 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"unsafe"
 
-	pq "git.tuxbase.com/bigpod/pggolib-c"
+	pq "github.com/bigpod98/pggolib-c"
 )
 
 func TestVersions(t *testing.T) {
 	t.Logf("libpq headers %d, runtime %d", pq.HeaderVersion, pq.PQlibVersion())
+	if want := os.Getenv("LIBPQ_TEST_MAJOR"); want != "" {
+		for source, version := range map[string]int32{"headers": pq.HeaderVersion, "runtime": pq.PQlibVersion()} {
+			if strconv.Itoa(int(version)/10000) != want {
+				t.Errorf("libpq %s version %d, expected major %s", source, version, want)
+			}
+		}
+	}
 	if pq.PQlibVersion() < 140000 {
 		t.Fatal("libpq 14 or newer is required")
 	}

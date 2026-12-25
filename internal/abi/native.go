@@ -17,7 +17,7 @@ import "C"
 import (
 	"unsafe"
 
-	pq "git.tuxbase.com/bigpod/pggolib-c"
+	pq "github.com/bigpod98/pggolib-c"
 )
 
 var layouts = [][2]any{

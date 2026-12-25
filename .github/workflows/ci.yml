@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: libpq ${{ matrix.libpq }}
+    runs-on: ${{ github.server_url == 'https://github.com' && 'ubuntu-24.04' || 'docker' }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        libpq: [14, 15, 16, 17, 18, 19]
+    # The Alpine images ship matching libpq headers, pkg-config data and library.
+    container:
+      image: postgres:${{ matrix.libpq }}-alpine
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: pggolib
+          POSTGRES_PASSWORD: ci
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d pggolib"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      CGO_ENABLED: '1'
+      LIBPQ_TEST_MAJOR: ${{ matrix.libpq }}
+      LIBPQ_TEST_DSN: host=postgres user=postgres dbname=pggolib password=ci sslmode=disable
+    steps:
+      - name: Install build tools and Go
+        env:
+          GO_VERSION: '1.27.5'
+          GO_SHA256: 174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
+        run: |
+          set -eu
+          apk add --no-cache git gcc musl-dev pkgconf openssl-dev curl curl-dev
+          pkg-config --modversion libpq
+          curl -fsSL --retry 3 "https://go.dev/dl/go$GO_VERSION.linux-amd64.tar.gz" -o /tmp/go.tar.gz
+          echo "$GO_SHA256  /tmp/go.tar.gz" | sha256sum -c -
+          tar -C /usr/local -xzf /tmp/go.tar.gz
+          echo /usr/local/go/bin >> "$GITHUB_PATH"
+
+      - name: Check out the event commit
+        env:
+          CHECKOUT_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          git config --global --add safe.directory "$PWD"
+          git init -q .
+          git -c credential.helper= -c 'credential.helper=!f() {
+            if test "$1" = get; then
+              printf "username=x-access-token\npassword=%s\n" "$CHECKOUT_TOKEN"
+            fi
+          }; f' fetch --no-tags --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+
+      - name: Test bindings and live queries
+        run: |
+          set -eu -o pipefail
+          go version
+          go test -count=1 -v ./... | tee /tmp/tests.log
+          grep -q '^--- PASS: TestVersions ' /tmp/tests.log
+          grep -q '^--- PASS: TestLivePrepared ' /tmp/tests.log
+          grep -q '^--- PASS: TestQueryHelpersLive ' /tmp/tests.log
+          if [ "$LIBPQ_TEST_MAJOR" -ge 17 ]; then
+            grep -q '^--- PASS: TestLiveAsyncCancel ' /tmp/tests.log
+            grep -q 'PASS: TestLiveAsyncRows/rows_2 ' /tmp/tests.log
+          fi
+
+      - name: Test minimum Go version
+        if: matrix.libpq == 14 || matrix.libpq == 19
+        env:
+          GOTOOLCHAIN: go1.21.13
+        run: |
+          go version
+          go test -count=1 ./...
+
+      - name: Verify generated bindings and run extra checks
+        if: matrix.libpq == 19
+        run: |
+          set -eu
+          go generate ./...
+          git diff --exit-code -- api.go
+          go vet ./...
+          GOEXPERIMENT=cgocheck2 go test -count=1 ./...
+          go test -race -count=1 ./...

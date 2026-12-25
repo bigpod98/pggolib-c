@@ -7,7 +7,7 @@ connection and notification macros, public structs, enums, diagnostics and
 large object flags. The module has no Go dependencies outside the standard
 library. It does not register a `database/sql` driver.
 
-## Build
+## Installation
 
 Use Go 1.21 or newer with cgo enabled, a C compiler, pkg-config, and matching
 libpq development headers and shared library. On Debian or Ubuntu the build
@@ -20,14 +20,17 @@ a library providing the symbols used at build time. When switching between
 libpq installations, rebuild with `go test -a ./...` to avoid stale cgo
 objects.
 
-## Run a query
-
-For a local checkout, in the consuming Go module run
+Run this command in a project that already has a `go.mod`.
 
 ```sh
-go mod edit -replace git.tuxbase.com/bigpod/pggolib-c=/absolute/path/to/pggolib-c
-GOPROXY=off go get git.tuxbase.com/bigpod/pggolib-c
+go get github.com/bigpod98/pggolib-c@latest
 ```
+
+For an unpublished checkout, follow the
+[local development instructions](#local-development) until the module
+is available on GitHub.
+
+## Run a query
 
 This example uses libpq's usual connection defaults and environment variables
 (`PGHOST`, `PGDATABASE`, `PGUSER`, `PGSSLMODE`, etc.). You can also pass a
@@ -40,7 +43,7 @@ import (
     "fmt"
     "log"
 
-    pq "git.tuxbase.com/bigpod/pggolib-c"
+    pq "github.com/bigpod98/pggolib-c"
 )
 
 func main() {
@@ -179,7 +182,30 @@ escape into C. For native hooks such as SSL key passwords, OAuth and thread
 locks, supply a C function pointer with the signature in the headers. A Go
 function value cannot be cast to a C function pointer.
 
+## Local development
+
+To try a local checkout from another Go module, replace the path below
+with the absolute path to this repository. Run these commands in the
+consuming module.
+
+```sh
+go mod edit -replace github.com/bigpod98/pggolib-c=/absolute/path/to/pggolib-c
+GOPROXY=off go get github.com/bigpod98/pggolib-c
+```
+
+Remove the local override with
+`go mod edit -dropreplace github.com/bigpod98/pggolib-c` before fetching a
+published version.
+
 ## Verification
+
+The [CI workflow](.github/workflows/ci.yml) tests libpq 14 through 19
+against a PostgreSQL 15 server on Linux/amd64. All six client versions
+passed with Go 1.25.13 and 1.27.5. Go 1.21.13 was tested with clients 14
+and 19. This coverage does not extend to other server versions, operating
+systems or architectures.
+
+Run the following checks from the repository root.
 
 ```sh
 go test ./...
@@ -192,6 +218,8 @@ Set `LIBPQ_TEST_DSN` to a disposable PostgreSQL database to include live
 tests. They use multiple connections, temporary tables, notifications,
 large objects in a rolled-back transaction, and cancellation of a test query.
 Use a role with those privileges. Tests without this variable run offline.
+Set `LIBPQ_TEST_MAJOR` to an expected client major (for example, `19`) to
+check both the headers and loaded library in `TestVersions`.
 
 `TestPublicAPI` compares the installed header declarations with native calls
 in the checked-in wrappers. The ABI tests check Go field sizes and offsets

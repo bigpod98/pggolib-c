@@ -10,7 +10,7 @@ import (
 	"time"
 	"unsafe"
 
-	pq "git.tuxbase.com/bigpod/pggolib-c"
+	pq "github.com/bigpod98/pggolib-c"
 )
 
 type liveDB struct {
